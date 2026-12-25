@@ -7,12 +7,21 @@
 [![License](https://img.shields.io/github/license/lavluda/phpserial)](https://github.com/lavluda/phpserial/blob/main/LICENSE)
 [![Open issues](https://img.shields.io/github/issues/lavluda/phpserial)](https://github.com/lavluda/phpserial/issues)
 
-Reads and writes the text of PHP's `serialize()` and `unserialize()` in Go, without
-dependencies.
+**PHP `serialize()` and `unserialize()` for Go, without dependencies.**
+
+[Install](#install) · [Quick start](#quick-start) · [Security](#security) · [Limits](#limits) · [License](#license)
+
+Reads and writes the same text as PHP, so a Go and a PHP program can share stored data.
+
+## Install
 
 ```sh
 go get github.com/lavluda/phpserial
 ```
+
+Requires Go 1.24 or later.
+
+## Quick start
 
 ```go
 text, err := phpserial.Marshal(map[string]any{"id": 7, "tags": []string{"a", "b"}})
@@ -51,4 +60,11 @@ a string). Floats have the text that PHP writes with its default `serialize_prec
 
 `testdata/generate.php` wrote the vectors with PHP 8.4.
 
-Requires Go 1.24 or later. MIT license.
+## Contributing
+
+Bug reports and pull requests are welcome. For a large change, please
+[open an issue](https://github.com/lavluda/phpserial/issues) first. Run `go test ./...` before you send a pull request.
+
+## License
+
+[MIT](https://github.com/lavluda/phpserial/blob/main/LICENSE)
