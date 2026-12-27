@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -65,6 +66,7 @@ func TestUnmarshalShapes(t *testing.T) {
 		`a:2:{s:1:"k";i:1;s:1:"k";N;}`: map[string]any{"k": nil},
 		`d:INF;`:                       math.Inf(1),
 		`d:-INF;`:                      math.Inf(-1),
+		`d:1.0E+999;`:                  math.Inf(1),
 	} {
 		got, err := phpserial.Unmarshal(input)
 		if err != nil || !reflect.DeepEqual(got, want) {
@@ -80,8 +82,12 @@ func TestUnmarshalRefuses(t *testing.T) {
 	nested := func(n int) string {
 		return strings.Repeat("a:1:{i:0;", n) + "N;" + strings.Repeat("}", n)
 	}
-	if _, err := phpserial.Unmarshal(nested(phpserial.MaxDepth)); err != nil {
+	deepest, err := phpserial.Unmarshal(nested(phpserial.MaxDepth))
+	if err != nil {
 		t.Errorf("deepest allowed: %v", err)
+	}
+	if text, err := phpserial.Marshal(deepest); err != nil || text != nested(phpserial.MaxDepth) {
+		t.Errorf("writing the deepest allowed: %v", err)
 	}
 	for want, inputs := range map[error][]string{
 		phpserial.ErrSyntax: {
@@ -100,6 +106,20 @@ func TestUnmarshalRefuses(t *testing.T) {
 				t.Errorf("Unmarshal(%.40q) = %#v, %v, want %v", input, got, err, want)
 			}
 		}
+	}
+}
+
+// Each nested array claims as many items as the rest of the input could hold.
+func TestUnmarshalHostileLengths(t *testing.T) {
+	input := strings.Repeat("a:10000:{i:0;", 1000) + strings.Repeat("x", 60000)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	if _, err := phpserial.Unmarshal(input); !errors.Is(err, phpserial.ErrSyntax) {
+		t.Error(err)
+	}
+	runtime.ReadMemStats(&after)
+	if got := after.TotalAlloc - before.TotalAlloc; got > 10<<20 {
+		t.Errorf("%d bytes of input allocated %d bytes", len(input), got)
 	}
 }
 

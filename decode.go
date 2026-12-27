@@ -1,6 +1,7 @@
 package phpserial
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -90,7 +91,8 @@ func scalar(kind byte, text string) (any, error) {
 		}
 		// ParseFloat also reads hexadecimal and "infinity", PHP does not.
 		if strings.Trim(text, "0123456789+-.eE") == "" {
-			if f, err := strconv.ParseFloat(text, 64); err == nil {
+			// Out of range is infinity, as in PHP.
+			if f, err := strconv.ParseFloat(text, 64); err == nil || errors.Is(err, strconv.ErrRange) {
 				return f, nil
 			}
 		}
@@ -118,17 +120,20 @@ func (d *decoder) array(depth int) (any, error) {
 	if !ok || !d.skip("{") || n > len(d.rest)/6 {
 		return nil, ErrSyntax
 	}
-	keys, values := make([]string, n), make([]any, n)
+	// Nested arrays can all claim the rest of the input, so the slices grow with
+	// the items that are really there.
+	keys, values := []string{}, []any{}
 	list := true
 	for i := range n {
 		key, err := d.key()
 		if err != nil {
 			return nil, err
 		}
-		if values[i], err = d.value(depth); err != nil {
+		value, err := d.value(depth)
+		if err != nil {
 			return nil, err
 		}
-		keys[i] = key
+		keys, values = append(keys, key), append(values, value)
 		list = list && key == strconv.Itoa(i)
 	}
 	if !d.skip("}") {
