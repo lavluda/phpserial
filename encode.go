@@ -39,7 +39,9 @@ func encode(b *strings.Builder, v reflect.Value, depth int) error {
 	switch v.Kind() {
 	case reflect.Invalid:
 		b.WriteString("N;")
-	case reflect.Pointer, reflect.Interface:
+	case reflect.Interface:
+		return encode(b, v.Elem(), depth)
+	case reflect.Pointer:
 		return encode(b, v.Elem(), depth+1)
 	case reflect.Bool:
 		if v.Bool() {
